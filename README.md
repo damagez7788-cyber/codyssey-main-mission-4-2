@@ -1,6 +1,6 @@
 # 역할별 접근과 서버 문단속
 
-강준권 · 본과정 4-2 · 작성·실행 지원: 루미짱(Codex).
+강준권 · 본과정 4-2.
 4-1의 전용 컨테이너를 유지하며 learner 일반 계정으로 configure.sh를 실행합니다. 관리자 작업만 sudo를 사용합니다. 실행 전에 docs/rollback-before-change.md를 작성했습니다.
 
 configure.sh는 컨테이너 표시·일반 계정을 검사하고 실습용 시험 값은 LAB_TEST_VALUE 환경변수로만 받아 기록에서 제외합니다. 그룹은 agent-common(세 계정), agent-core(admin/dev)이고 learner는 두 그룹에 넣지 않습니다. upload_files는 공용 rwx, agent-test만 ACL·기본 ACL로 읽기/통과만 허용합니다. api_keys·로그는 핵심 그룹만 접근하고 secret.key는 핵심 그룹까지 권한을 좁힙니다.
