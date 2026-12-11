@@ -1,0 +1,73 @@
+set -euo pipefail
+source /etc/profile.d/agent-env.sh
+sudo /usr/sbin/sshd -t
+sudo mkdir -p /run/sshd
+pgrep -x sshd >/dev/null || sudo /usr/sbin/sshd
+sudo ufw --force enable
+sudo ufw status verbose
+sudo /usr/sbin/sshd -T | grep -E '^port |^permitrootlogin |^passwordauthentication '
+ss -tlnH
+for u in agent-admin agent-dev agent-test;do id "$u";done
+sudo -iu agent-admin env | grep '^AGENT_'
+cat /tmp/codyssey-agent-boot.txt | head -n 19
+ps -u agent-admin -o pid,ppid,stat,args
+count=$(pgrep -u agent-admin -f '^/srv/agent-app/agent-app-linux-x86$' | wc -l)
+[[ $count -eq 2 ]]
+grep -q 'Agent READY' /tmp/codyssey-agent-boot.txt
+ss -tlnH | grep '0.0.0.0:15034'
+sudo sha256sum /opt/codyssey/provided/agent-app-linux-x86 /srv/agent-app/agent-app-linux-x86
+echo ACCESS_OFFICIAL_APP_CHECKS_PASSED
+
+--- 실제 출력 ---
+Firewall is active and enabled on system startup
+Status: active
+Logging: on (low)
+Default: deny (incoming), allow (outgoing), deny (routed)
+New profiles: skip
+
+To                         Action      From
+--                         ------      ----
+20022/tcp                  ALLOW IN    Anywhere                  
+15034/tcp                  ALLOW IN    Anywhere                  
+20022/tcp (v6)             ALLOW IN    Anywhere (v6)             
+15034/tcp (v6)             ALLOW IN    Anywhere (v6)             
+
+port 20022
+permitrootlogin no
+passwordauthentication no
+LISTEN 0      1      0.0.0.0:15034 0.0.0.0:*
+LISTEN 0      128    0.0.0.0:20022 0.0.0.0:*
+LISTEN 0      128       [::]:20022    [::]:*
+uid=1004(agent-admin) gid=1007(agent-admin) groups=1007(agent-admin),1005(agent-common),1006(agent-core)
+uid=1005(agent-dev) gid=1008(agent-dev) groups=1008(agent-dev),1005(agent-common),1006(agent-core)
+uid=1006(agent-test) gid=1009(agent-test) groups=1009(agent-test),1005(agent-common)
+AGENT_UPLOAD_DIR=/srv/agent-app/upload_files
+AGENT_PORT=15034
+AGENT_KEY_PATH=/srv/agent-app/api_keys
+AGENT_HOME=/srv/agent-app
+>>> Starting Agent Boot Sequence...
+[1/5] Checking User Account               [OK]
+   ... Running as service user 'agent-admin' (uid=1004)
+[2/5] Verifying Environment Variables     [OK]
+   ... All required Envs correct
+[3/5] Checking Required Files             [OK]
+   ... Verified 'secret.key' with correct key string.
+[4/5] Checking Port Availability          [OK]
+   ... Port 15034 is available.
+[5/5] Verifying Log Permission            [OK]
+   ... Log directory is writable: /var/log/agent-app
+------------------------------------------------------------
+All Boot Checks Passed!
+Agent READY
+2026-12-11 00:13:37,618 [INFO] [SafetyGuard] Process priority lowered (nice=10).
+2026-12-11 00:13:37,619 [INFO] Agent listening at port 15034
+2026-12-11 00:13:37,619 [INFO] === Agent Worker Started ===
+2026-12-11 00:13:37,620 [INFO]    > Cycle: 0 -> 256MB/Lv10 -> 0
+2026-12-11 00:13:37,620 [INFO] --- Step Info: Mode=UP, CPU Lv=1, Mem=0MB ---
+    PID    PPID STAT COMMAND
+     41      40 S    /srv/agent-app/agent-app-linux-x86
+     42      41 RN   /srv/agent-app/agent-app-linux-x86
+LISTEN 0      1      0.0.0.0:15034 0.0.0.0:*
+cdbae8c066e734916b7cd25dc9e651818acf63b2e6817125ede5e85a4de0ff5a  /opt/codyssey/provided/agent-app-linux-x86
+cdbae8c066e734916b7cd25dc9e651818acf63b2e6817125ede5e85a4de0ff5a  /srv/agent-app/agent-app-linux-x86
+ACCESS_OFFICIAL_APP_CHECKS_PASSED

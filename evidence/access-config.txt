@@ -1,0 +1,240 @@
+Executed configure.sh as learner. Test value omitted.
++ $ whoami
+learner
++ $ id
+uid=1001(learner) gid=1001(learner) groups=1001(learner)
++ $ sudo install -d -m 700 /opt/codyssey/backups
++ $ sudo test -e /opt/codyssey/backups/sshd_config.pre4-2
++ $ sudo cp /etc/ssh/sshd_config /opt/codyssey/backups/sshd_config.pre4-2
++ $ sudo ufw allow 20022/tcp
+Rules updated
+Rules updated (v6)
++ $ sudo ufw allow 15034/tcp
+Rules updated
+Rules updated (v6)
++ $ sudo ufw default deny incoming
+Default incoming policy changed to 'deny'
+(be sure to update your rules accordingly)
++ $ sudo ufw default allow outgoing
+Default outgoing policy changed to 'allow'
+(be sure to update your rules accordingly)
++ $ for group in agent-common agent-core
++ $ getent group agent-common
++ $ sudo groupadd agent-common
++ $ for group in agent-common agent-core
++ $ getent group agent-core
++ $ sudo groupadd agent-core
++ $ for user in agent-admin agent-dev agent-test
++ $ id agent-admin
++ $ sudo useradd -m -s /bin/bash agent-admin
++ $ sudo usermod -aG agent-common agent-admin
++ $ for user in agent-admin agent-dev agent-test
++ $ id agent-dev
++ $ sudo useradd -m -s /bin/bash agent-dev
++ $ sudo usermod -aG agent-common agent-dev
++ $ for user in agent-admin agent-dev agent-test
++ $ id agent-test
++ $ sudo useradd -m -s /bin/bash agent-test
++ $ sudo usermod -aG agent-common agent-test
++ $ sudo usermod -aG agent-core agent-admin
++ $ sudo usermod -aG agent-core agent-dev
++ $ for user in agent-admin agent-dev agent-test
++ $ id agent-admin
+uid=1004(agent-admin) gid=1007(agent-admin) groups=1007(agent-admin),1005(agent-common),1006(agent-core)
++ $ for user in agent-admin agent-dev agent-test
++ $ id agent-dev
+uid=1005(agent-dev) gid=1008(agent-dev) groups=1008(agent-dev),1005(agent-common),1006(agent-core)
++ $ for user in agent-admin agent-dev agent-test
++ $ id agent-test
+uid=1006(agent-test) gid=1009(agent-test) groups=1009(agent-test),1005(agent-common)
++ $ printf 'agent-admin ALL=(root) NOPASSWD: /usr/sbin/ufw status\n'
++ $ sudo tee /etc/sudoers.d/agent-admin-status
++ $ sudo chmod 440 /etc/sudoers.d/agent-admin-status
++ $ sudo visudo -cf /etc/sudoers.d/agent-admin-status
+/etc/sudoers.d/agent-admin-status: parsed OK
++ $ sudo install -d -o agent-admin -g agent-common -m 2750 /srv/agent-app
++ $ sudo install -d -o agent-dev -g agent-core -m 2750 /srv/agent-app/bin
++ $ sudo install -d -o agent-dev -g agent-common -m 2770 /srv/agent-app/upload_files
++ $ sudo install -d -o agent-dev -g agent-core -m 2770 /srv/agent-app/api_keys
++ $ sudo install -d -o agent-admin -g agent-core -m 2770 /var/log/agent-app
++ $ sudo setfacl -m u:agent-test:r-x,d:u:agent-test:r-x,d:u::rwx,d:g::rwx,d:m::rwx,d:o::--- /srv/agent-app/upload_files
++ $ set +x
++ $ sudo chown agent-admin:agent-core /srv/agent-app/api_keys/secret.key
++ $ sudo chmod 660 /srv/agent-app/api_keys/secret.key
++ $ printf 'export AGENT_HOME=/srv/agent-app\nexport AGENT_PORT=15034\nexport AGENT_UPLOAD_DIR=/srv/agent-app/upload_files\nexport AGENT_KEY_PATH=/srv/agent-app/api_keys\n'
++ $ sudo tee /etc/profile.d/agent-env.sh
++ $ sudo chmod 644 /etc/profile.d/agent-env.sh
++ $ sudo -iu agent-admin env
++ $ grep '^AGENT_'
+AGENT_UPLOAD_DIR=/srv/agent-app/upload_files
+AGENT_PORT=15034
+AGENT_KEY_PATH=/srv/agent-app/api_keys
+AGENT_HOME=/srv/agent-app
++ $ sudo -u agent-admin bash -c 'printf "admin sample\n" > /srv/agent-app/upload_files/admin.txt'
++ $ sudo -u agent-dev bash -c 'printf "dev sample\n" > /srv/agent-app/upload_files/dev.txt'
++ $ sudo -u agent-test cat /srv/agent-app/upload_files/dev.txt
+dev sample
++ $ denied 'test cannot create' sudo -u agent-test touch /srv/agent-app/upload_files/blocked.txt
++ $ local 'label=test cannot create'
++ $ shift
++ $ set +e
++ $ sudo -u agent-test touch /srv/agent-app/upload_files/blocked.txt
+touch: cannot touch '/srv/agent-app/upload_files/blocked.txt': Permission denied
++ $ local result=1
++ $ set -e
++ $ printf '[expected denied] %s exit=%s\n' 'test cannot create' 1
+[expected denied] test cannot create exit=1
++ $ [[ 1 -ne 0 ]]
++ $ denied 'test cannot alter inherited file' sudo -u agent-test sh -c 'echo forbidden >> /srv/agent-app/upload_files/dev.txt'
++ $ local 'label=test cannot alter inherited file'
++ $ shift
++ $ set +e
++ $ sudo -u agent-test sh -c 'echo forbidden >> /srv/agent-app/upload_files/dev.txt'
+sh: 1: cannot create /srv/agent-app/upload_files/dev.txt: Permission denied
++ $ local result=2
++ $ set -e
++ $ printf '[expected denied] %s exit=%s\n' 'test cannot alter inherited file' 2
+[expected denied] test cannot alter inherited file exit=2
++ $ [[ 2 -ne 0 ]]
++ $ denied 'test cannot read key directory' sudo -u agent-test ls /srv/agent-app/api_keys
++ $ local 'label=test cannot read key directory'
++ $ shift
++ $ set +e
++ $ sudo -u agent-test ls /srv/agent-app/api_keys
+ls: cannot open directory '/srv/agent-app/api_keys': Permission denied
++ $ local result=2
++ $ set -e
++ $ printf '[expected denied] %s exit=%s\n' 'test cannot read key directory' 2
+[expected denied] test cannot read key directory exit=2
++ $ [[ 2 -ne 0 ]]
++ $ denied 'test cannot read log directory' sudo -u agent-test ls /var/log/agent-app
++ $ local 'label=test cannot read log directory'
++ $ shift
++ $ set +e
++ $ sudo -u agent-test ls /var/log/agent-app
+ls: cannot open directory '/var/log/agent-app': Permission denied
++ $ local result=2
++ $ set -e
++ $ printf '[expected denied] %s exit=%s\n' 'test cannot read log directory' 2
+[expected denied] test cannot read log directory exit=2
++ $ [[ 2 -ne 0 ]]
++ $ sudo getfacl /srv/agent-app/upload_files /srv/agent-app/upload_files/dev.txt
+getfacl: Removing leading '/' from absolute path names
+# file: srv/agent-app/upload_files
+# owner: agent-dev
+# group: agent-common
+# flags: -s-
+user::rwx
+user:agent-test:r-x
+group::rwx
+mask::rwx
+other::---
+default:user::rwx
+default:user:agent-test:r-x
+default:group::rwx
+default:mask::rwx
+default:other::---
+
+# file: srv/agent-app/upload_files/dev.txt
+# owner: agent-dev
+# group: agent-common
+user::rw-
+user:agent-test:r-x	#effective:r--
+group::rwx	#effective:rw-
+mask::rw-
+other::---
+
++ $ sudo stat -c '%a %U:%G %n' /srv/agent-app/api_keys /srv/agent-app/api_keys/secret.key /var/log/agent-app
+2770 agent-dev:agent-core /srv/agent-app/api_keys
+660 agent-admin:agent-core /srv/agent-app/api_keys/secret.key
+2770 agent-admin:agent-core /var/log/agent-app
++ $ sudo mkdir -p /run/sshd
++ $ mkdir -p /home/learner/.ssh
++ $ chmod 700 /home/learner/.ssh
++ $ [[ ! -f /home/learner/.ssh/codyssey_lab ]]
++ $ ssh-keygen -q -t ed25519 -N '' -f /home/learner/.ssh/codyssey_lab
++ $ cp /home/learner/.ssh/codyssey_lab.pub /home/learner/.ssh/authorized_keys
++ $ chmod 600 /home/learner/.ssh/authorized_keys
++ $ sudo cat /etc/ssh/ssh_host_ed25519_key.pub
++ $ awk '{print "127.0.0.1,[127.0.0.1]:20022 "$1" "$2}'
++ $ sudo /usr/sbin/sshd -p 22 -o PidFile=/run/sshd-before.pid
++ $ rm -f /tmp/codyssey-ssh-switched /tmp/codyssey-ssh-connected
++ $ old_connection=212
++ $ ssh -i /home/learner/.ssh/codyssey_lab -o BatchMode=yes -o StrictHostKeyChecking=yes -p 22 learner@127.0.0.1 'touch /tmp/codyssey-ssh-connected; while [ ! -e /tmp/codyssey-ssh-switched ];do sleep 0.2;done;echo OLD_SESSION_SURVIVED'
++ $ for attempt in {1..50}
++ $ [[ -e /tmp/codyssey-ssh-connected ]]
++ $ sleep 0.1
++ $ for attempt in {1..50}
++ $ [[ -e /tmp/codyssey-ssh-connected ]]
++ $ sleep 0.1
++ $ for attempt in {1..50}
++ $ [[ -e /tmp/codyssey-ssh-connected ]]
++ $ sleep 0.1
++ $ for attempt in {1..50}
++ $ [[ -e /tmp/codyssey-ssh-connected ]]
++ $ sleep 0.1
++ $ for attempt in {1..50}
++ $ [[ -e /tmp/codyssey-ssh-connected ]]
++ $ break
++ $ [[ -e /tmp/codyssey-ssh-connected ]]
++ $ printf 'Port 20022\nPermitRootLogin no\nPasswordAuthentication no\n'
++ $ sudo tee /etc/ssh/sshd_config.d/00-codyssey.conf
++ $ sudo /usr/sbin/sshd -t
+++ $ sudo cat /run/sshd-before.pid
++ $ sudo kill -TERM 210
++ $ sudo /usr/sbin/sshd
++ $ touch /tmp/codyssey-ssh-switched
++ $ wait 212
++ $ cat /tmp/codyssey-old-ssh.txt
+OLD_SESSION_SURVIVED
++ $ ssh -i /home/learner/.ssh/codyssey_lab -o BatchMode=yes -o StrictHostKeyChecking=yes -p 20022 learner@127.0.0.1 whoami
+learner
++ $ sudo /usr/sbin/sshd -T
++ $ grep -E '^(port|permitrootlogin|passwordauthentication) '
+port 20022
+permitrootlogin no
+passwordauthentication no
++ $ ss -tlnH
++ $ grep :20022
+LISTEN 0      128    0.0.0.0:20022 0.0.0.0:*
+LISTEN 0      128       [::]:20022    [::]:*
++ $ sudo ufw --force enable
+Firewall is active and enabled on system startup
++ $ sudo ufw status verbose
+Status: active
+Logging: on (low)
+Default: deny (incoming), allow (outgoing), deny (routed)
+New profiles: skip
+
+To                         Action      From
+--                         ------      ----
+20022/tcp                  ALLOW IN    Anywhere                  
+15034/tcp                  ALLOW IN    Anywhere                  
+20022/tcp (v6)             ALLOW IN    Anywhere (v6)             
+15034/tcp (v6)             ALLOW IN    Anywhere (v6)             
+
++ $ sudo -u agent-admin sudo -n /usr/sbin/ufw status
+Status: active
+
+To                         Action      From
+--                         ------      ----
+20022/tcp                  ALLOW       Anywhere                  
+15034/tcp                  ALLOW       Anywhere                  
+20022/tcp (v6)             ALLOW       Anywhere (v6)             
+15034/tcp (v6)             ALLOW       Anywhere (v6)             
+
++ $ denied 'admin cannot run arbitrary sudo' sudo -u agent-admin sudo -n /usr/bin/id
++ $ local 'label=admin cannot run arbitrary sudo'
++ $ shift
++ $ set +e
++ $ sudo -u agent-admin sudo -n /usr/bin/id
+sudo: a password is required
++ $ local result=1
++ $ set -e
++ $ printf '[expected denied] %s exit=%s\n' 'admin cannot run arbitrary sudo' 1
+[expected denied] admin cannot run arbitrary sudo exit=1
++ $ [[ 1 -ne 0 ]]
++ $ printf 'ACCESS_CONFIGURATION_CHECKS_PASSED\n'
+ACCESS_CONFIGURATION_CHECKS_PASSED
+
+Exit code: 0
