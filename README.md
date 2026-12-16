@@ -11,6 +11,34 @@ AGENT_HOME=/srv/agent-app, AGENT_PORT=15034, UPLOAD_DIR과 KEY_PATH는 그 아�
 
 공식 자료: 코디세이 이 미션의 **서버문단속_제공자료.zip**. 일반 계정으로 제공 바이너리를 원본 그대로 실행해야 하므로 임의 앱으로 대체하지 않습니다. start_agent.sh는 아키텍처에 맞는 공식 파일이 있을 때만 설치합니다. 원본·설치 파일 SHA256을 비교하고 부팅 출력 5단계 OK, Agent READY, 0.0.0.0:15034, agent-admin 소유 앱 프로세스 2개를 별도로 확인합니다.
 
+## 과제 목표와 확인 위치
+
+아래는 과제에서 연습하는 내용을 구현과 실행 기록에 연결한 설명입니다. 각 항목 끝에서 평가자에게 보여줄 자료를 바로 열 수 있습니다.
+
+### 1. 역할에 따라 폴더를 다르게 열어주기
+
+사용자를 그룹으로 묶어 공통 접근을 부여하고, ACL로 특정 계정의 권한을 더 좁혔습니다. 업로드 폴더와 키·로그 폴더의 접근 범위를 다르게 검증했습니다.
+
+**평가자에게 보여줄 곳**
+
+계정별 권한 출력에서 테스트 역할의 허용·거부 결과를 보여줍니다. [역할과 ACL 기록](https://github.com/damagez7788-cyber/codyssey-main-mission-4-2/blob/main/evidence/access-config.txt#L74-L86)
+
+### 2. 서버 접속과 방화벽 규칙 확인하기
+
+SSH 접속 설정은 누가 서버에 로그인할 수 있는지를, 방화벽은 어떤 통신을 받을지를 정합니다. 전용 컨테이너에서 포트와 실제 적용 설정을 확인했습니다.
+
+**평가자에게 보여줄 곳**
+
+설정 스크립트와 적용 후 접속·방화벽 기록을 보여줍니다. [설정 코드](https://github.com/damagez7788-cyber/codyssey-main-mission-4-2/blob/main/configure.sh) · [SSH·방화벽 확인](https://github.com/damagez7788-cyber/codyssey-main-mission-4-2/blob/main/evidence/access-config.txt#L194-L206)
+
+### 3. 공식 앱이 실제로 준비됐는지 확인하기
+
+설정 성공 여부와 앱이 요청을 받을 준비가 됐는지를 각각 확인했습니다. 공식 앱의 부팅 단계, READY 표시, 수신 포트와 프로세스가 증거입니다.
+
+**평가자에게 보여줄 곳**
+
+공식 앱 실행 기록을 열고 READY와 프로세스·포트를 가리킵니다. [공식 앱 실행 기록](https://github.com/damagez7788-cyber/codyssey-main-mission-4-2/blob/main/evidence/official-app.txt#L60-L70)
+
 ```sh
 docker cp configure.sh codyssey-main-linux-20261211:/opt/codyssey/configure.sh
 docker exec -u learner -e LAB_TEST_VALUE codyssey-main-linux-20261211 bash /opt/codyssey/configure.sh
