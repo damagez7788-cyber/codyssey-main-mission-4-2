@@ -13,31 +13,74 @@ AGENT_HOME=/srv/agent-app, AGENT_PORT=15034, UPLOAD_DIR과 KEY_PATH는 그 아�
 
 ## 과제 목표와 확인 위치
 
-아래는 과제에서 연습하는 내용을 구현과 실행 기록에 연결한 설명입니다. 각 항목 끝에서 평가자에게 보여줄 자료를 바로 열 수 있습니다.
+격리된 실습 서버에서 접속 경로, 계정별 파일 접근, 앱 실행 조건을 나누어 확인했습니다. 아래 기록은 실습 컨테이너의 설정과 결과입니다.
 
-### 1. 역할에 따라 폴더를 다르게 열어주기
+### 1. SSH 포트를 바꾸고 관리자 직접 접속을 막은 이유
 
-사용자를 그룹으로 묶어 공통 접근을 부여하고, ACL로 특정 계정의 권한을 더 좁혔습니다. 업로드 폴더와 키·로그 폴더의 접근 범위를 다르게 검증했습니다.
+**SSH**는 멀리 있는 컴퓨터에서 명령을 실행하는 접속 방식입니다. 기본 포트 22를 20022로 바꾸면 기본 번호만 찾는 자동 접속 시도를 줄일 수 있습니다. 포트 번호는 알아낼 수 있으므로 관리자 직접 로그인과 비밀번호 인증도 차단하고 일반 계정의 키 인증을 사용했습니다.
 
-**평가자에게 보여줄 곳**
+**구현 내용 및 확인 방법**
 
-계정별 권한 출력에서 테스트 역할의 허용·거부 결과를 보여줍니다. [역할과 ACL 기록](https://github.com/damagez7788-cyber/codyssey-main-mission-4-2/blob/main/evidence/access-config.txt#L74-L86)
+새 포트 허용 규칙을 먼저 준비하고 설정 문법을 검사했습니다. 변경 후 접속 기록과 실제 적용 설정에서 `port 20022`, `permitrootlogin no`, `passwordauthentication no` 세 줄을 확인합니다.
 
-### 2. 서버 접속과 방화벽 규칙 확인하기
+**관련 소스코드**
 
-SSH 접속 설정은 누가 서버에 로그인할 수 있는지를, 방화벽은 어떤 통신을 받을지를 정합니다. 전용 컨테이너에서 포트와 실제 적용 설정을 확인했습니다.
+- [접속 변경과 검사 · `configure.sh` 59~72줄](https://github.com/damagez7788-cyber/codyssey-main-mission-4-2/blob/main/configure.sh#L59-L72)
+- [적용된 SSH 설정 · `evidence/access-config.txt` 188~196줄](https://github.com/damagez7788-cyber/codyssey-main-mission-4-2/blob/main/evidence/access-config.txt#L188-L196)
 
-**평가자에게 보여줄 곳**
+### 2. 방화벽에서 필요한 통신만 허용하는 방법
 
-설정 스크립트와 적용 후 접속·방화벽 기록을 보여줍니다. [설정 코드](https://github.com/damagez7788-cyber/codyssey-main-mission-4-2/blob/main/configure.sh) · [SSH·방화벽 확인](https://github.com/damagez7788-cyber/codyssey-main-mission-4-2/blob/main/evidence/access-config.txt#L194-L206)
+**방화벽**은 네트워크 통신을 조건에 따라 통과시키거나 막습니다. 들어오는 요청은 기본적으로 거부하고, 관리용 SSH 20022와 앱이 사용하는 15034만 TCP로 허용했습니다. 새 관리 경로를 먼저 열어 두어 전환 중 접속이 끊기는 위험을 줄였습니다.
 
-### 3. 공식 앱이 실제로 준비됐는지 확인하기
+**구현 내용 및 확인 방법**
 
-설정 성공 여부와 앱이 요청을 받을 준비가 됐는지를 각각 확인했습니다. 공식 앱의 부팅 단계, READY 표시, 수신 포트와 프로세스가 증거입니다.
+`ufw status verbose` 결과에서 방화벽이 `active`인지, 기본 수신 정책이 거부인지, 허용 목록의 두 포트가 예상과 일치하는지 확인합니다. 방화벽의 허용과 앱이 실제로 포트를 열고 있는지는 각각 검사합니다.
 
-**평가자에게 보여줄 곳**
+**관련 소스코드**
 
-공식 앱 실행 기록을 열고 READY와 프로세스·포트를 가리킵니다. [공식 앱 실행 기록](https://github.com/damagez7788-cyber/codyssey-main-mission-4-2/blob/main/evidence/official-app.txt#L60-L70)
+- [방화벽 규칙 · `configure.sh` 15~19줄](https://github.com/damagez7788-cyber/codyssey-main-mission-4-2/blob/main/configure.sh#L15-L19)
+- [적용된 허용 목록 · `evidence/access-config.txt` 204~214줄](https://github.com/damagez7788-cyber/codyssey-main-mission-4-2/blob/main/evidence/access-config.txt#L204-L214)
+
+### 3. 그룹과 접근 제어 목록으로 공유 범위를 구분하기
+
+공용 자료는 `upload_files`에, 키는 `api_keys`에 따로 두었습니다. 관리·개발 계정은 핵심 그룹에 속하고 테스트 계정은 공용 자료만 읽어야 합니다. 공용 그룹 전체에 쓰기를 허용하면 테스트 계정까지 쓸 수 있어, 특정 사용자에게 다른 규칙을 주는 **접근 제어 목록(ACL)**을 적용했습니다.
+
+**구현 내용 및 확인 방법**
+
+테스트 계정으로 기존 파일은 읽을 수 있지만 새 파일 생성과 수정, 키·로그 폴더 접근은 거절됩니다. 기본 ACL은 새 파일에도 이어집니다. `getfacl`에서 테스트 계정의 항목과 실제 적용 권한을 비교합니다.
+
+**관련 소스코드**
+
+- [그룹·폴더·ACL 지정 · `configure.sh` 20~33줄](https://github.com/damagez7788-cyber/codyssey-main-mission-4-2/blob/main/configure.sh#L20-L33)
+- [실제 허용과 거부 · `evidence/access-config.txt` 74~119줄](https://github.com/damagez7788-cyber/codyssey-main-mission-4-2/blob/main/evidence/access-config.txt#L74-L119)
+- [새 파일에 이어진 권한 · `evidence/access-config.txt` 124~143줄](https://github.com/damagez7788-cyber/codyssey-main-mission-4-2/blob/main/evidence/access-config.txt#L124-L143)
+
+### 4. 환경변수로 실행 조건을 일정하게 유지하기
+
+**환경변수**는 실행할 프로그램에 설정값을 전달하는 방법입니다. 앱 설치 위치, 포트, 업로드 경로, 키 폴더를 이름으로 정해 두면 실행 장소가 바뀌어도 같은 설정을 읽을 수 있습니다. 키를 찾는 경로와 키의 실제 값은 따로 관리합니다.
+
+**구현 내용 및 확인 방법**
+
+새 로그인 환경에서 `AGENT_PORT`가 15034인지 확인합니다. 시작 스크립트가 환경 설정 파일을 읽어 일반 계정에 전달하는 부분과 실제 앱이 연 포트 번호를 비교합니다.
+
+**관련 소스코드**
+
+- [환경 설정과 재조회 · `configure.sh` 40~42줄](https://github.com/damagez7788-cyber/codyssey-main-mission-4-2/blob/main/configure.sh#L40-L42)
+- [실행 시 전달 · `start_agent.sh` 5~12줄](https://github.com/damagez7788-cyber/codyssey-main-mission-4-2/blob/main/start_agent.sh#L5-L12)
+- [로그인 환경 출력 · `evidence/access-config.txt` 64~71줄](https://github.com/damagez7788-cyber/codyssey-main-mission-4-2/blob/main/evidence/access-config.txt#L64-L71)
+
+### 5. 일반 계정으로 앱을 실행하기 위한 조건
+
+앱이 사용할 계정에는 실행 파일을 읽고 실행할 권한, 상위 폴더를 통과할 권한, 필요한 키를 읽고 로그와 업로드 파일을 쓸 권한이 필요합니다. 설치할 때와 앱을 실행할 때 필요한 권한을 나누고 앱은 `agent-admin`으로 시작했습니다.
+
+**구현 내용 및 확인 방법**
+
+실행 기록에서 `Agent READY`를 찾고 바로 아래의 프로세스 번호와 `LISTEN` 상태의 15034 포트를 확인합니다. 준비 문구와 실제 프로세스·통신 상태를 함께 봐야 앱이 요청을 받을 준비를 마쳤는지 판단할 수 있습니다.
+
+**관련 소스코드**
+
+- [실행 파일 설치와 계정 선택 · `start_agent.sh` 6~13줄](https://github.com/damagez7788-cyber/codyssey-main-mission-4-2/blob/main/start_agent.sh#L6-L13)
+- [앱 준비·프로세스·포트 · `evidence/official-app.txt` 60~70줄](https://github.com/damagez7788-cyber/codyssey-main-mission-4-2/blob/main/evidence/official-app.txt#L60-L70)
 
 ```sh
 docker cp configure.sh codyssey-main-linux-20261211:/opt/codyssey/configure.sh
